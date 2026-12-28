@@ -78,7 +78,7 @@ struct PlistView: View {
                     Button("Экспорт копии") { exporting = true }.buttonStyle(.bordered)
                         .disabled(root == nil)
                 }
-                if let root {
+                if root != nil {
                     List(rows, id: \.path) { row in
                         Button {
                             selected = row.path
@@ -99,7 +99,17 @@ struct PlistView: View {
                         }.padding()
                     }
                 } else {
-                    ContentUnavailableView("Файл не выбран", systemImage: "doc.badge.plus")
+                    VStack(spacing: 10) {
+                        Image(systemName: "doc.badge.plus")
+                            .font(.system(size: 36))
+                            .foregroundStyle(.secondary)
+                        Text("Файл не выбран")
+                            .font(.headline)
+                        Text("Импортируй plist, чтобы просмотреть его содержимое.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Spacer()
                 }
             }
