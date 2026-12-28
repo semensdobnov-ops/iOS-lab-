@@ -1,0 +1,19 @@
+name: iOSLab
+options:
+  bundleIdPrefix: com.ioslab
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  iOSLab:
+    type: application
+    platform: iOS
+    sources:
+      - iOSLab
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ioslab.mobile
+        PRODUCT_NAME: iOSLab
+        SWIFT_VERSION: 5.0
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_CFBundleDisplayName: iOS Lab
