@@ -111,9 +111,9 @@ struct PlistView: View {
         }
     }
 
-    private func load(_ result: Result<[URL], Error>) {
+    private func load(_ result: Result<URL, Error>) {
         do {
-            guard let url = try result.get().first else { return }
+            let url = try result.get()
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             let data = try Data(contentsOf: url)
