@@ -257,8 +257,13 @@ struct PlistView: View {
         NavigationStack {
             editorLayout
                 .navigationTitle("Plist Editor")
-                .fileImporter(isPresented: $importing, allowedContentTypes: [.propertyList, .data]) { result in
-                    load(result)
+                .sheet(isPresented: $importing) {
+                    PlistDocumentPicker { result in
+                        importing = false
+                        if let result {
+                            load(result)
+                        }
+                    }
                 }
                 .fileExporter(isPresented: $exporting, document: document, contentType: .propertyList, defaultFilename: exportName) { result in
                     handleExport(result)
@@ -768,6 +773,55 @@ struct PlistView: View {
             status = message
         } catch {
             status = "Ошибка формирования plist: \(error.localizedDescription)"
+        }
+    }
+}
+
+
+/// Системный выбор документов. asCopy: true передаёт приложению локальную копию,
+/// поэтому чтение не зависит от временного security-scoped URL провайдера.
+private struct PlistDocumentPicker: UIViewControllerRepresentable {
+    let onPick: (Result<URL, Error>?) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.propertyList, .data],
+            asCopy: true
+        )
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        return picker
+    }
+
+    func updateUIViewController(
+        _ controller: UIDocumentPickerViewController,
+        context: Context
+    ) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onPick: (Result<URL, Error>?) -> Void
+
+        init(onPick: @escaping (Result<URL, Error>?) -> Void) {
+            self.onPick = onPick
+        }
+
+        func documentPicker(
+            _ controller: UIDocumentPickerViewController,
+            didPickDocumentsAt urls: [URL]
+        ) {
+            guard let url = urls.first else {
+                onPick(nil)
+                return
+            }
+            onPick(.success(url))
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onPick(nil)
         }
     }
 }
