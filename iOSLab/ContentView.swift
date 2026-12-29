@@ -196,6 +196,42 @@ private enum PlistEditorError: LocalizedError {
     }
 }
 
+private struct PlistRowLabel: View {
+    let row: PlistRow
+    let isSelected: Bool
+
+    private var symbol: String {
+        if row.typeName == "Словарь" { return "folder" }
+        if row.typeName == "Массив" { return "list.bullet" }
+        return "text.alignleft"
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(.purple)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(row.path)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text("\\(row.typeName) · \\(row.summary)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer()
+            if isSelected {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.purple)
+            }
+        }
+        .padding(.vertical, 9)
+        .padding(.leading, CGFloat(row.depth) * 12)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(isSelected ? Color.purple.opacity(0.18) : Color.white.opacity(0.045))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
+
 struct PlistView: View {
     @State private var importing = false
     @State private var exporting = false
@@ -219,109 +255,105 @@ struct PlistView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    Button {
-                        importing = true
-                    } label: {
-                        Label("Импорт", systemImage: "square.and.arrow.down")
-                    }
-                    .buttonStyle(.borderedProminent)
-
-                    Button {
-                        exporting = true
-                    } label: {
-                        Label("Экспорт .plist", systemImage: "square.and.arrow.up")
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(root == nil)
+            editorLayout
+                .navigationTitle("Plist Editor")
+                .fileImporter(isPresented: $importing, allowedContentTypes: [.propertyList, .data]) { result in
+                    load(result)
                 }
-                .padding(.horizontal)
-
-                Text(status)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
-
-                if let root {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 7) {
-                            ForEach(rows) { row in
-                                Button {
-                                    select(row)
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        Image(systemName: row.typeName == "Словарь" ? "folder" :
-                                                row.typeName == "Массив" ? "list.bullet" : "text.alignleft")
-                                            .foregroundStyle(.purple)
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(row.path)
-                                                .font(.subheadline.weight(.semibold))
-                                                .foregroundStyle(.primary)
-                                            Text("\(row.typeName) · \(row.summary)")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(2)
-                                        }
-                                        Spacer()
-                                        if selectedPath == row.components {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .foregroundStyle(.purple)
-                                        }
-                                    }
-                                    .padding(.vertical, 9)
-                                    .padding(.leading, CGFloat(row.depth) * 12)
-                                    .padding(.horizontal, 10)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(selectedPath == row.components ? Color.purple.opacity(0.18) : Color.white.opacity(0.045))
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                                }
-                                .buttonStyle(.plain)
-                            }
-
-                            if let path = selectedPath,
-                               let value = value(at: path, in: root) {
-                                selectedEditor(path: path, value: value)
-                            }
-                        }
-                        .padding(.horizontal)
-                        .padding(.bottom, 16)
-                    }
-                } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: "doc.badge.plus")
-                            .font(.system(size: 36))
-                            .foregroundStyle(.secondary)
-                        Text("Файл не выбран").font(.headline)
-                        Text("Импортируй plist, чтобы просмотреть и редактировать его содержимое.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding()
+                .fileExporter(isPresented: $exporting, document: document, contentType: .propertyList, defaultFilename: exportName) { result in
+                    handleExport(result)
                 }
+        }
+    }
+
+    private var editorLayout: some View {
+        VStack(spacing: 10) {
+            actionButtons
+            statusLabel
+            fileContent
+        }
+    }
+
+    private var actionButtons: some View {
+        HStack(spacing: 10) {
+            Button { importing = true } label: {
+                Label("Импорт", systemImage: "square.and.arrow.down")
             }
-            .navigationTitle("Plist Editor")
-            .fileImporter(
-                isPresented: $importing,
-                allowedContentTypes: [.propertyList, .data]
-            ) { result in
-                load(result)
+            .buttonStyle(.borderedProminent)
+
+            Button { exporting = true } label: {
+                Label("Экспорт .plist", systemImage: "square.and.arrow.up")
             }
-            .fileExporter(
-                isPresented: $exporting,
-                document: document,
-                contentType: .propertyList,
-                defaultFilename: exportName
-            ) { result in
-                switch result {
-                case .success:
-                    status = "Экспорт завершён. Исходный файл не изменён."
-                case .failure(let error):
-                    status = "Ошибка экспорта: \(error.localizedDescription)"
+            .buttonStyle(.bordered)
+            .disabled(root == nil)
+        }
+        .padding(.horizontal)
+    }
+
+    private var statusLabel: some View {
+        Text(status)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+    }
+
+    @ViewBuilder
+    private var fileContent: some View {
+        if root != nil {
+            treeContent
+        } else {
+            emptyContent
+        }
+    }
+
+    private var treeContent: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 7) {
+                ForEach(rows) { row in
+                    plistRowButton(row)
                 }
+                selectedEditorContent
             }
+            .padding(.horizontal)
+            .padding(.bottom, 16)
+        }
+    }
+
+    private func plistRowButton(_ row: PlistRow) -> some View {
+        Button { select(row) } label: {
+            PlistRowLabel(row: row, isSelected: selectedPath == row.components)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var selectedEditorContent: some View {
+        if let root, let path = selectedPath, let selected = value(at: path, in: root) {
+            selectedEditor(path: path, value: selected)
+        }
+    }
+
+    private var emptyContent: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "doc.badge.plus")
+                .font(.system(size: 36))
+                .foregroundStyle(.secondary)
+            Text("Файл не выбран").font(.headline)
+            Text("Импортируй plist, чтобы просмотреть и редактировать его содержимое.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
+    }
+
+    private func handleExport(_ result: Result<URL, Error>) {
+        switch result {
+        case .success:
+            status = "Экспорт завершён. Исходный файл не изменён."
+        case .failure(let error):
+            status = "Ошибка экспорта: \\(error.localizedDescription)"
         }
     }
 
