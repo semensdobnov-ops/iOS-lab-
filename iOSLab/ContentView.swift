@@ -289,12 +289,17 @@ struct PlistView: View {
                         .padding(.bottom, 16)
                     }
                 } else {
-                    ContentUnavailableView(
-                        "Файл не выбран",
-                        systemImage: "doc.badge.plus",
-                        description: Text("Импортируй plist, чтобы просмотреть и редактировать его содержимое.")
-                    )
-                    .frame(maxHeight: .infinity)
+                    VStack(spacing: 10) {
+                        Image(systemName: "doc.badge.plus")
+                            .font(.system(size: 36))
+                            .foregroundStyle(.secondary)
+                        Text("Файл не выбран").font(.headline)
+                        Text("Импортируй plist, чтобы просмотреть и редактировать его содержимое.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding()
                 }
             }
             .navigationTitle("Plist Editor")
