@@ -199,6 +199,11 @@ private enum PlistEditorError: LocalizedError {
 private struct PlistRowLabel: View {
     let row: PlistRow
     let isSelected: Bool
+    let isExpanded: Bool
+
+    private var isContainer: Bool {
+        row.typeName == "Словарь" || row.typeName == "Массив"
+    }
 
     private var symbol: String {
         if row.typeName == "Словарь" { return "folder" }
@@ -219,7 +224,11 @@ private struct PlistRowLabel: View {
                     .lineLimit(2)
             }
             Spacer()
-            if isSelected {
+            if isContainer {
+                Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            } else if isSelected {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.purple)
             }
         }
@@ -239,6 +248,7 @@ struct PlistView: View {
     @State private var root: Any?
     @State private var rows: [PlistRow] = []
     @State private var selectedPath: [PlistPathComponent]?
+    @State private var expandedPaths: Set<String> = ["root"]
 
     @State private var editType: PlistEditableType = .string
     @State private var editText = ""
@@ -327,7 +337,11 @@ struct PlistView: View {
 
     private func plistRowButton(_ row: PlistRow) -> some View {
         Button { select(row) } label: {
-            PlistRowLabel(row: row, isSelected: selectedPath == row.components)
+            PlistRowLabel(
+                row: row,
+                isSelected: selectedPath == row.components,
+                isExpanded: expandedPaths.contains(row.id)
+            )
         }
         .buttonStyle(.plain)
     }
@@ -490,7 +504,8 @@ struct PlistView: View {
             }
 
             root = object
-            rows = flatten(object)
+            expandedPaths = ["root"]
+            rows = flatten(object, expanded: expandedPaths)
             selectedPath = []
             plistFormat = format
             document = PlistDoc(data: data)
@@ -514,6 +529,16 @@ struct PlistView: View {
         selectedPath = row.components
         guard let root, let value = value(at: row.components, in: root) else { return }
 
+        let isContainer = value is [String: Any] || value is [Any]
+        if isContainer {
+            if expandedPaths.contains(row.id) {
+                expandedPaths.remove(row.id)
+            } else {
+                expandedPaths.insert(row.id)
+            }
+            rows = flatten(root, expanded: expandedPaths)
+        }
+
         if let type = editableType(for: value) {
             editType = type
             editText = valueText(value)
@@ -527,7 +552,8 @@ struct PlistView: View {
 
     private func flatten(
         _ object: Any,
-        path: [PlistPathComponent] = []
+        path: [PlistPathComponent] = [],
+        expanded: Set<String>
     ) -> [PlistRow] {
         var result = [PlistRow(
             components: path,
@@ -535,14 +561,23 @@ struct PlistView: View {
             typeName: typeName(for: object)
         )]
 
+        let rowID = path.isEmpty ? "root" : path.map {
+            switch $0 {
+            case .key(let key): return "k:\\(key)"
+            case .index(let index): return "i:\\(index)"
+            }
+        }.joined(separator: "/")
+
+        guard expanded.contains(rowID) else { return result }
+
         if let dictionary = object as? [String: Any] {
             for key in dictionary.keys.sorted() {
                 guard let child = dictionary[key] else { continue }
-                result += flatten(child, path: path + [.key(key)])
+                result += flatten(child, path: path + [.key(key)], expanded: expanded)
             }
         } else if let array = object as? [Any] {
             for (index, child) in array.enumerated() {
-                result += flatten(child, path: path + [.index(index)])
+                result += flatten(child, path: path + [.index(index)], expanded: expanded)
             }
         }
 
@@ -768,7 +803,7 @@ struct PlistView: View {
                 options: 0
             )
             root = updatedRoot
-            rows = flatten(updatedRoot)
+            rows = flatten(updatedRoot, expanded: expandedPaths)
             document = PlistDoc(data: data)
             status = message
         } catch {
