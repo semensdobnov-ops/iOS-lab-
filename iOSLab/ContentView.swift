@@ -15,6 +15,8 @@ struct ContentView: View {
         }
         .tint(Color(red: 0.68, green: 0.48, blue: 1))
         .preferredColorScheme(.dark)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
     }
 }
 
