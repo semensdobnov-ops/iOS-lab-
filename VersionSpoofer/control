@@ -1,0 +1,9 @@
+Package: com.ioslab.versionspoofer
+Name: iOS Lab Version Spoofer
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Experimental iOS version reporting hooks for compatible jailbreak environments.
+Maintainer: iOS Lab
+Author: iOS Lab
+Section: Tweaks
+Depends: ellekit
