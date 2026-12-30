@@ -1,0 +1,61 @@
+name: Build iOS Lab Version Spoofer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Theos
+        uses: Randomblock1/theos-action@v1
+        with:
+          theos-dir: theos
+          theos-src: https://github.com/theos/theos
+          theos-sdks: https://github.com/theos/sdks
+          theos-sdks-branch: master
+
+      - name: Export Theos path
+        run: echo "THEOS=$GITHUB_WORKSPACE/theos" >> "$GITHUB_ENV"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build rootless tweak package
+        working-directory: VersionSpoofer
+        run: make package THEOS_PACKAGE_SCHEME=rootless
+
+      - name: Generate iOS app project
+        run: xcodegen generate
+
+      - name: Build unsigned companion app
+        run: |
+          xcodebuild \
+            -project iOSLab.xcodeproj \
+            -scheme iOSLab \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/iOSLab.app Payload/
+          /usr/bin/zip -qr iOSLab-VersionSpoofer-unsigned.ipa Payload
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: iOSLab-VersionSpoofer-Stage1
+          path: |
+            iOSLab-VersionSpoofer-unsigned.ipa
+            VersionSpoofer/packages/*.deb
+          if-no-files-found: error
+          retention-days: 30
