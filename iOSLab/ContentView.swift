@@ -12,6 +12,7 @@ struct ContentView: View {
             PlistView().tabItem { Label("Plist", systemImage: "slider.horizontal.3") }.tag(1)
             ResearchView().tabItem { Label("Research", systemImage: "waveform.path.ecg") }.tag(2)
             LogsView().tabItem { Label("Журнал", systemImage: "doc.text") }.tag(3)
+            VersionSpooferView().tabItem { Label("Версия iOS", systemImage: "app.badge.checkmark") }.tag(4)
         }
         .tint(Color(red: 0.68, green: 0.48, blue: 1))
         .preferredColorScheme(.dark)
