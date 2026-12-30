@@ -92,7 +92,7 @@ struct DeviceView: View {
                         Text("Локальная лаборатория iOS").font(.title3.bold())
                         Text("Инструменты анализа и редактирования импортированных файлов.")
                             .foregroundStyle(.secondary)
-                        Text("Версия 0.4").font(.caption).foregroundStyle(.secondary)
+                        Text("Версия 0.5").font(.caption).foregroundStyle(.secondary)
                     }
 
                     Panel(title: "Устройство") {
@@ -208,6 +208,9 @@ private struct PlistRowLabel: View {
     private var symbol: String {
         if row.typeName == "Словарь" { return "folder" }
         if row.typeName == "Массив" { return "list.bullet" }
+        if row.typeName == "Дата" { return "calendar" }
+        if row.typeName.hasPrefix("Данные") { return "doc.zipper" }
+        if row.typeName == "Boolean" { return "switch.2" }
         return "text.alignleft"
     }
 
@@ -249,6 +252,7 @@ struct PlistView: View {
     @State private var rows: [PlistRow] = []
     @State private var selectedPath: [PlistPathComponent]?
     @State private var expandedPaths: Set<String> = ["root"]
+    @State private var searchText = ""
 
     @State private var editType: PlistEditableType = .string
     @State private var editText = ""
@@ -287,6 +291,8 @@ struct PlistView: View {
             statusLabel
             fileContent
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
     }
 
     private var actionButtons: some View {
@@ -323,16 +329,113 @@ struct PlistView: View {
     }
 
     private var treeContent: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 7) {
-                ForEach(rows) { row in
-                    plistRowButton(row)
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Поиск по ключам и значениям", text: $searchText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel("Очистить поиск")
                 }
-                selectedEditorContent
+            }
+            .padding(10)
+            .background(.white.opacity(0.07))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal)
+
+            HStack {
+                Text(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                     ? "\\(rows.count) элементов"
+                     : "\\(displayedRows.count) строк в результатах")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if !searchText.isEmpty {
+                    Button("Сбросить") { searchText = "" }
+                        .font(.caption)
+                }
             }
             .padding(.horizontal)
-            .padding(.bottom, 16)
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 7) {
+                    ForEach(displayedRows) { row in
+                        plistRowButton(row)
+                    }
+                    if displayedRows.isEmpty {
+                        Text("Совпадений не найдено.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, 24)
+                    }
+                    selectedEditorContent
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 16)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var displayedRows: [PlistRow] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidates = query.isEmpty ? rows : rows.filter {
+            $0.path.localizedCaseInsensitiveContains(query) ||
+            $0.summary.localizedCaseInsensitiveContains(query) ||
+            $0.typeName.localizedCaseInsensitiveContains(query)
+        }
+
+        guard !query.isEmpty else {
+            return rows.filter { isVisible($0, expanded: expandedPaths) }
+        }
+
+        var requiredIDs = Set<String>()
+        var searchExpanded = expandedPaths
+
+        for row in candidates {
+            requiredIDs.insert(row.id)
+            if !row.components.isEmpty {
+                for depth in 0..<row.components.count {
+                    let ancestor = Array(row.components.prefix(depth))
+                    let ancestorID = pathID(ancestor)
+                    requiredIDs.insert(ancestorID)
+                    searchExpanded.insert(ancestorID)
+                }
+            }
+        }
+
+        return rows.filter {
+            requiredIDs.contains($0.id) && isVisible($0, expanded: searchExpanded)
+        }
+    }
+
+    private func isVisible(_ row: PlistRow, expanded: Set<String>) -> Bool {
+        guard !row.components.isEmpty else { return true }
+        for depth in 0..<row.components.count {
+            let ancestor = Array(row.components.prefix(depth))
+            if !expanded.contains(pathID(ancestor)) { return false }
+        }
+        return true
+    }
+
+    private func pathID(_ components: [PlistPathComponent]) -> String {
+        guard !components.isEmpty else { return "root" }
+        return components.map {
+            switch $0 {
+            case .key(let key): return "k:\\(key)"
+            case .index(let index): return "i:\\(index)"
+            }
+        }.joined(separator: "/")
     }
 
     private func plistRowButton(_ row: PlistRow) -> some View {
@@ -505,7 +608,8 @@ struct PlistView: View {
 
             root = object
             expandedPaths = ["root"]
-            rows = flatten(object, expanded: expandedPaths)
+            searchText = ""
+            rows = flatten(object)
             selectedPath = []
             plistFormat = format
             document = PlistDoc(data: data)
@@ -536,7 +640,6 @@ struct PlistView: View {
             } else {
                 expandedPaths.insert(row.id)
             }
-            rows = flatten(root, expanded: expandedPaths)
         }
 
         if let type = editableType(for: value) {
@@ -552,8 +655,7 @@ struct PlistView: View {
 
     private func flatten(
         _ object: Any,
-        path: [PlistPathComponent] = [],
-        expanded: Set<String>
+        path: [PlistPathComponent] = []
     ) -> [PlistRow] {
         var result = [PlistRow(
             components: path,
@@ -561,23 +663,14 @@ struct PlistView: View {
             typeName: typeName(for: object)
         )]
 
-        let rowID = path.isEmpty ? "root" : path.map {
-            switch $0 {
-            case .key(let key): return "k:\\(key)"
-            case .index(let index): return "i:\\(index)"
-            }
-        }.joined(separator: "/")
-
-        guard expanded.contains(rowID) else { return result }
-
         if let dictionary = object as? [String: Any] {
             for key in dictionary.keys.sorted() {
                 guard let child = dictionary[key] else { continue }
-                result += flatten(child, path: path + [.key(key)], expanded: expanded)
+                result += flatten(child, path: path + [.key(key)])
             }
         } else if let array = object as? [Any] {
             for (index, child) in array.enumerated() {
-                result += flatten(child, path: path + [.index(index)], expanded: expanded)
+                result += flatten(child, path: path + [.index(index)])
             }
         }
 
@@ -803,7 +896,7 @@ struct PlistView: View {
                 options: 0
             )
             root = updatedRoot
-            rows = flatten(updatedRoot, expanded: expandedPaths)
+            rows = flatten(updatedRoot)
             document = PlistDoc(data: data)
             status = message
         } catch {
