@@ -2,6 +2,9 @@ name: Build iOS Lab Version Spoofer
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/version-spoofer-foundation
 
 permissions:
   contents: read
