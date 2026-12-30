@@ -368,7 +368,14 @@ struct PlistView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 7) {
                     ForEach(displayedRows) { row in
-                        plistRowButton(row)
+                        VStack(alignment: .leading, spacing: 8) {
+                            plistRowButton(row)
+                            if let root,
+                               selectedPath == row.components,
+                               let selected = value(at: row.components, in: root) {
+                                selectedEditor(path: row.components, value: selected)
+                            }
+                        }
                     }
                     if displayedRows.isEmpty {
                         Text("Совпадений не найдено.")
@@ -377,7 +384,6 @@ struct PlistView: View {
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.vertical, 24)
                     }
-                    selectedEditorContent
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 16)
@@ -447,13 +453,6 @@ struct PlistView: View {
             )
         }
         .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private var selectedEditorContent: some View {
-        if let root, let path = selectedPath, let selected = value(at: path, in: root) {
-            selectedEditor(path: path, value: selected)
-        }
     }
 
     private var emptyContent: some View {
