@@ -221,7 +221,7 @@ private struct PlistRowLabel: View {
                 Text(row.path)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
-                Text("\\(row.typeName) · \\(row.summary)")
+                Text("\(row.typeName) · \(row.summary)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -353,8 +353,8 @@ struct PlistView: View {
 
             HStack {
                 Text(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                     ? "\\(rows.count) элементов"
-                     : "\\(displayedRows.count) строк в результатах")
+                     ? "\(rows.count) элементов"
+                     : "\(displayedRows.count) строк в результатах")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -432,8 +432,8 @@ struct PlistView: View {
         guard !components.isEmpty else { return "root" }
         return components.map {
             switch $0 {
-            case .key(let key): return "k:\\(key)"
-            case .index(let index): return "i:\\(index)"
+            case .key(let key): return "k:\(key)"
+            case .index(let index): return "i:\(index)"
             }
         }.joined(separator: "/")
     }
@@ -475,7 +475,7 @@ struct PlistView: View {
         case .success:
             status = "Экспорт завершён. Исходный файл не изменён."
         case .failure(let error):
-            status = "Ошибка экспорта: \\(error.localizedDescription)"
+            status = "Ошибка экспорта: \(error.localizedDescription)"
         }
     }
 
