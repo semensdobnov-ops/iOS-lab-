@@ -16,19 +16,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Theos
-        uses: Randomblock1/theos-action@v1
-        with:
-          theos-dir: theos
-          theos-src: https://github.com/theos/theos
-          theos-sdks: https://github.com/theos/sdks
-          theos-sdks-branch: master
+      - name: Install build dependencies
+        run: |
+          brew install ldid make xcodegen
+          echo "PATH=$(brew --prefix make)/libexec/gnubin:$PATH" >> "$GITHUB_ENV"
 
-      - name: Export Theos path
-        run: echo "THEOS=$GITHUB_WORKSPACE/theos" >> "$GITHUB_ENV"
+      - name: Install Theos and iOS SDKs
+        run: |
+          set -euo pipefail
+          export THEOS="$GITHUB_WORKSPACE/theos"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+          git clone --recursive https://github.com/theos/theos "$THEOS"
+
+          # The upstream action assumes this directory already exists.
+          mkdir -p "$THEOS/sdks"
+          curl -fsSL https://github.com/theos/sdks/archive/refs/heads/master.tar.gz \
+            -o "$RUNNER_TEMP/theos-sdks.tar.gz"
+          mkdir -p "$RUNNER_TEMP/theos-sdks"
+          tar -xzf "$RUNNER_TEMP/theos-sdks.tar.gz" -C "$RUNNER_TEMP/theos-sdks"
+          find "$RUNNER_TEMP/theos-sdks" -type d -name '*.sdk' -prune \
+            -exec cp -R {} "$THEOS/sdks/" \;
+          test -n "$(find "$THEOS/sdks" -maxdepth 1 -type d -name '*.sdk' -print -quit)"
 
       - name: Build rootless tweak package
         working-directory: VersionSpoofer
